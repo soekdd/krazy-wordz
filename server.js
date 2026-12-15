@@ -2,12 +2,16 @@
 import express from "express";
 import ini from "ini";
 import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 import data from "./data.js"; // Read and parse config.ini
 const config = ini.parse(fs.readFileSync("./config.ini", "utf-8"));
 const port = config.server.port || 3000;
 const games = {};
 const app = express();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const numVovels = 3;
 const numConsonants = 6;
 const showTime = 3000;
@@ -109,9 +113,11 @@ function newRound(game) {
   delete game.show;
 }
 
+app.use(express.static("dist"));
 app.use(express.static("public"));
 app.use(express.static("node_modules"));
 app.use(express.json());
+
 
 app.listen(port, () => {
   console.log(`Static server running at http://localhost:${port}`);
@@ -363,4 +369,13 @@ app.post("/app/submitCompare/:gameId/:playerId/:otherPlayerId", (req, res) => {
     Object.keys(game.players).length-1;
   player.assignedQuestion[question] = otherPlayerId;
   res.send("OK");
+});
+
+// Express 5 requires named wildcards for catch-all routes.
+app.get("/{*splat}", (req, res, next) => {
+  if (req.path.startsWith("/app/")) {
+    next();
+    return;
+  }
+  res.sendFile(path.join(__dirname, "dist", "index.html"));
 });
