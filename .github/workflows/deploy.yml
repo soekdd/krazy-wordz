@@ -1,0 +1,60 @@
+name: Build and deploy
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test
+      - run: npm run build
+      - name: Package server and frontend
+        if: github.ref == 'refs/heads/main'
+        run: |
+          tar czf release.tar.gz dist server.js server-config.js waiting-game.js data.js package.json package-lock.json
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: release
+          path: release.tar.gz
+          retention-days: 2
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    concurrency: krazy-wordz-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Deploy to soek.de
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main, skipping this deployment."
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/hosts"
+          ssh -T -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/hosts" \
+            -o ConnectTimeout=15 soek@soek.de "deploy $GITHUB_SHA" < release.tar.gz

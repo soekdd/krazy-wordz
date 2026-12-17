@@ -61,7 +61,8 @@ h2 {
 .slot-board {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  justify-content: space-evenly;
+  gap: 8px 6px;
   align-items: flex-start;
 }
 
@@ -71,11 +72,6 @@ h2 {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-}
-
-.letter-action {
-  width: 100%;
-  min-width: 0;
 }
 
 .answer-preview {
@@ -329,10 +325,6 @@ h2 {
     margin: 0 -4px;
     padding-inline: 4px;
     -webkit-overflow-scrolling: touch;
-  }
-
-  .slot-column {
-    min-width: 82px;
   }
 
   .letter-pool {

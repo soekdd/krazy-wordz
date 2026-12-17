@@ -29,19 +29,9 @@
 
               <template v-else>
                 <template v-if="!ready || !showBlock">
-                  <div class="d-flex justify-center py-8">
-                    <v-progress-circular
-                      :model-value="progress.numPlayers ? (progress.numFinished / progress.numPlayers) * 100 : 0"
-                      size="88"
-                      width="10"
-                      color="primary"
-                      :indeterminate="progress.numPlayers === 0"
-                    >
-                      <div class="text-subtitle-1">
-                        {{ progress.numFinished }} / {{ progress.numPlayers }}
-                      </div>
-                    </v-progress-circular>
-                  </div>
+                  <WaitingRoom v-if="progress.phase" :progress="progress" :game-id="gameId" :player-id="playerId">
+                    <h2>Wir warten auf die Zuordnungen</h2>
+                  </WaitingRoom>
                 </template>
 
                 <template v-else-if="showBlock && !showBlock.finished">
@@ -128,6 +118,7 @@
 </template>
 
 <script setup>
+import WaitingRoom from "../components/WaitingRoom.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 

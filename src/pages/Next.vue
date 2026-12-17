@@ -1,44 +1,21 @@
 <template>
   <v-app>
     <v-main class="page-shell">
-      <v-container class="page-container py-10" max-width="800">
+      <v-container class="page-container py-10" max-width="1100">
         <v-row justify="center">
           <v-col cols="12">
-            <v-card elevation="8" class="page-card pa-6 text-center">
-              <div class="text-h5 font-weight-bold mb-2">Nächste Runde startet gleich</div>
-              <div class="text-body-2 text-medium-emphasis mb-6">
-                Warte bis alle bereit sind.
-              </div>
-
+            <v-card elevation="8" class="page-card pa-3 pa-sm-6 text-center">
               <v-alert v-if="error" type="error" class="mb-4">
                 {{ error }}
               </v-alert>
 
-              <div class="d-flex justify-center mb-6">
-                <v-progress-circular
-                  :indeterminate="!ready && progress.numPlayers === 0"
-                  :model-value="ready ? 100 : (progress.numPlayers ? (progress.numFinished / progress.numPlayers) * 100 : 0)"
-                  size="88"
-                  width="10"
-                  color="primary"
-                >
-                  <div class="text-subtitle-1">
-                    {{ progress.numFinished }} / {{ progress.numPlayers }}
-                  </div>
-                </v-progress-circular>
-              </div>
-
-              <v-slide-y-transition>
-                <v-btn
-                  v-if="ready"
-                  color="primary"
-                  size="large"
-                  prepend-icon="mdi-play"
-                  @click="continueGame"
-                >
-                  Los geht's
-                </v-btn>
-              </v-slide-y-transition>
+              <WaitingRoom v-if="progress.phase && !ready" :progress="progress" :game-id="gameId" :player-id="playerId">
+                <div class="text-h5 font-weight-bold mb-2">Nächste Runde startet gleich</div>
+                <div class="text-body-2 text-medium-emphasis mb-6">
+                  Warte, bis alle bereit sind.
+                </div>
+              </WaitingRoom>
+              <v-progress-circular v-else indeterminate color="primary" />
             </v-card>
           </v-col>
         </v-row>
@@ -48,6 +25,7 @@
 </template>
 
 <script setup>
+import WaitingRoom from "../components/WaitingRoom.vue";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 

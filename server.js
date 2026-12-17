@@ -1,13 +1,11 @@
 /*global console setTimeout*/
+import { getProgress, playWaitingGame } from "./waiting-game.js";
 import express from "express";
-import ini from "ini";
-import fs from "fs";
+import { port } from "./server-config.js";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import data from "./data.js"; // Read and parse config.ini
-const config = ini.parse(fs.readFileSync("./config.ini", "utf-8"));
-const port = config.server.port || 3000;
+import data from "./data.js";
 const games = {};
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -83,13 +81,14 @@ function getNewLetter(bag) {
 }
 
 function newRound(game) {
+  game.miniGames = new Map();
   const c = true;
   const v = true;
   const currentQuestions = [getNewQuestion(game), getNewQuestion(game)];
   const vowelsBag = data.getNewVowelsBag();
   const consonantsBag = data.getNewConsonantsBag();
   for (const player of Object.values(game.players)) {
-    player.nextRound = false;
+    player.finished = false;
     const letters = [];
     for (let i = 0; i < numVovels; i++) {
       letters.push({ char: getNewLetter(vowelsBag), v });
@@ -113,9 +112,9 @@ function newRound(game) {
   delete game.show;
 }
 
-app.use(express.static("dist"));
-app.use(express.static("public"));
-app.use(express.static("node_modules"));
+app.use(express.static(path.join(__dirname, "dist")));
+app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "node_modules")));
 app.use(express.json());
 
 
@@ -199,6 +198,15 @@ app.get("/app/getGame/:gameId/:playerId", (req, res) => {
   res.send(game.players[playerId]);
 });
 
+app.post("/app/waiting/:gameId/:phase/:playerId", (req, res) => {
+  const { gameId, phase, playerId } = req.params;
+  const game = games[gameId];
+  if (!game?.miniGames) return res.sendStatus(404);
+  const result = playWaitingGame(game, phase, playerId, req.body);
+  if (!result) return res.sendStatus(409);
+  res.json(result);
+});
+
 app.get("/app/getState/:gameId", (req, res) => {
   const gameId = req.params.gameId;
   const game = games[gameId];
@@ -206,11 +214,7 @@ app.get("/app/getState/:gameId", (req, res) => {
     res.status(404).send("Game not found");
     return;
   }
-  const result = {
-    numPlayers: Object.keys(game.players).length,
-    numFinished: Object.values(game.players).filter(p => p.finished).length,
-  }
-  result.ready = result.numPlayers === result.numFinished;
+  const result = getProgress(game, "word");
   res.send(result);
 })
 
@@ -221,11 +225,8 @@ app.get("/app/getNextRound/:gameId", (req, res) => {
     res.status(404).send("Game not found");
     return;
   }
-  const result = {
-    numPlayers: Object.keys(game.players).length,
-    numFinished: Object.values(game.players).filter(p => p.nextRound).length,
-  }
-  result.ready = game.show === undefined || result.numPlayers === result.numFinished;
+  const result = getProgress(game, "next");
+  if (game.show === undefined) result.ready = true;
   res.send(result);
 })
 
@@ -236,11 +237,7 @@ app.get("/app/getShow/:gameId", (req, res) => {
     res.status(404).send("Game not found");
     return;
   }
-  const result = {
-    numPlayers: Object.keys(game.players).length,
-    numFinished: Object.values(game.players).filter(p => p.finishedCompare).length,
-  }
-  result.ready = result.numPlayers === result.numFinished;
+  const result = getProgress(game, "compare");
   
   if (result.ready && game.show === undefined) {
     startShow(game);
@@ -365,8 +362,6 @@ app.post("/app/submitCompare/:gameId/:playerId/:otherPlayerId", (req, res) => {
       player.assignedQuestion[q] = false;
     }
   }
-  player.finished = Object.values(player.assignedQuestion).filter(q => q).length === 
-    Object.keys(game.players).length-1;
   player.assignedQuestion[question] = otherPlayerId;
   res.send("OK");
 });

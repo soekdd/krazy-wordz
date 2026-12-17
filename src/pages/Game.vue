@@ -140,28 +140,14 @@
                             </template>
                           </div>
                           <v-btn
-                            class="letter-action"
+                            v-if="letter"
+                            icon="mdi-sync"
+                            :aria-label="`Buchstabe ${letter.char} an Position ${idx + 1} drehen`"
                             density="comfortable"
-                            size="small"
                             variant="text"
                             color="primary"
-                            :disabled="!letter"
-                            prepend-icon="mdi-rotate-3d"
-                            @click="letter && rotateLetter(letter.id)"
-                          >
-                            drehen
-                          </v-btn>
-                          <v-btn
-                            class="letter-action"
-                            density="comfortable"
-                            size="x-small"
-                            variant="tonal"
-                            color="secondary"
-                            v-if="letter"
-                            @click="returnToPool(letter.id)"
-                          >
-                            zurück
-                          </v-btn>
+                            @click="rotateLetter(letter.id)"
+                          />
                         </div>
                       </div>
                     </v-sheet>
