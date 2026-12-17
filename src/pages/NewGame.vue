@@ -115,7 +115,6 @@
 
                         <v-col cols="12" md="6" class="d-flex justify-center align-center">
                           <v-sheet class="pa-4 rounded-xl text-center" elevation="4" color="surface">
-                            <div class="text-subtitle-2 text-medium-emphasis mb-3">QR-Code</div>
                             <div class="qr" v-html="qrFor(idx)"></div>
                           </v-sheet>
                         </v-col>

@@ -106,6 +106,7 @@ h2 {
   display: block;
   width: min(100%, 220px);
   height: auto;
+  margin: 0 auto;
 }
 
 .inner {
