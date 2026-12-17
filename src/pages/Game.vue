@@ -1,188 +1,161 @@
 <template>
   <v-app>
-    <v-main class="page-shell">
-      <v-container class="page-container py-6" max-width="1200">
-        <v-row justify="center">
-          <v-col cols="12">
-            <v-card elevation="8" class="page-card pa-4 pa-md-6">
-              <v-card-title class="responsive-header d-flex align-center justify-space-between flex-wrap">
-                <div>
-                  <div class="text-h5 text-md-h4 font-weight-bold mb-1">Deine Runde</div>
-                  <div class="text-body-2 text-medium-emphasis">
-                    {{ interactionHint }}
-                  </div>
-                </div>
-                <v-chip v-if="state.question" color="primary" variant="tonal" class="font-weight-medium">
-                  Aufgabe: {{ state.question }}
-                </v-chip>
-              </v-card-title>
-
-              <v-card-text>
-                <v-alert v-if="state.error" type="error" class="mb-4">
-                  {{ state.error }}
+    <v-main class="game-page">
+      <v-container class="game-container" max-width="900">
+        <v-card elevation="8" class="page-card">
+          <v-card-text class="game-content">
+            <header class="task">
+              <span>{{ state.question ? 'Deine Aufgabe' : 'Deine Runde' }}</span>
+              <h1 v-if="state.question">{{ state.question }}</h1>
+            </header>
+            <v-alert v-if="state.error" type="error" class="mb-4">
+              {{ state.error }}
+            </v-alert>
+            <template v-if="state.loading">
+              <div class="d-flex justify-center py-10">
+                <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
+              </div>
+            </template>
+            <template v-else>
+              <template v-if="state.askingName">
+                <v-alert type="info" variant="tonal" class="mb-4">
+                  Bitte zuerst deinen Spielernamen eintragen.
                 </v-alert>
-
-                <template v-if="state.loading">
-                  <div class="d-flex justify-center py-10">
-                    <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
-                  </div>
-                </template>
-
-                <template v-else>
-                  <template v-if="state.askingName">
-                    <v-alert type="info" variant="tonal" class="mb-4">
-                      Bitte zuerst deinen Spielernamen eintragen.
-                    </v-alert>
-                    <v-row>
-                      <v-col cols="12" md="6">
-                        <v-text-field
-                          v-model="playerNameInput"
-                          label="Dein Name"
-                          prepend-inner-icon="mdi-account"
-                          variant="outlined"
-                          density="comfortable"
-                          @keyup.enter="saveName"
-                        ></v-text-field>
-                      </v-col>
-                      <v-col cols="12" md="6" class="d-flex align-center">
-                        <v-btn color="primary" size="large" prepend-icon="mdi-check-circle" @click="saveName">
-                          Speichern & weiter
-                        </v-btn>
-                      </v-col>
-                    </v-row>
-                  </template>
-
-                  <template v-else>
-                    <v-alert
-                      v-if="isMobile"
-                      type="info"
-                      variant="tonal"
-                      class="mb-4"
-                    >
-                      <span v-if="selectedLetter">
-                        <strong>{{ selectedLetter.char }}</strong> ist ausgewählt. Jetzt Slot oder Pool antippen.
-                      </span>
-                      <span v-else>
-                        Buchstaben antippen, dann den Ziel-Slot antippen. Tipp auf den Pool legt den Buchstaben zurück.
-                      </span>
-                    </v-alert>
-
-                    <div class="text-subtitle-1 font-weight-medium mb-2">Buchstabenpool</div>
-                    <v-sheet
-                      elevation="3"
-                      class="board-surface pa-3 mb-4 rounded-xl"
-                      color="surface"
-                      data-drop-pool="true"
-                      @dragover.prevent
-                      @drop.prevent="onPoolDrop"
-                      @click="handlePoolSurfaceTap"
-                    >
-                      <div class="letter-pool" id="letterPool">
+                <v-row>
+                  <v-col cols="12" md="6">
+                    <v-text-field
+                      v-model="playerNameInput"
+                      label="Dein Name"
+                      prepend-inner-icon="mdi-account"
+                      variant="outlined"
+                      density="comfortable"
+                      @keyup.enter="saveName"
+                    ></v-text-field>
+                  </v-col>
+                  <v-col cols="12" md="6" class="d-flex align-center">
+                    <v-btn color="primary" size="large" prepend-icon="mdi-check-circle" @click="saveName">
+                      Speichern & weiter
+                    </v-btn>
+                  </v-col>
+                </v-row>
+              </template>
+              <template v-else>
+                <div class="play-area"
+                  @pointerdown="startDrag"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="cancelDrag"
+                  @lostpointercapture="cancelDrag"
+                  @click.capture="guardClick"
+                >
+                  <div class="board-label">Buchstabenpool <small>Zum Legen ziehen oder antippen</small></div>
+                  <v-sheet
+                    elevation="0"
+                    class="board-surface"
+                    :class="{ highlight: state.dragOver === 'pool' }"
+                    color="surface"
+                    data-drop-pool="true"
+                    @click="handlePoolSurfaceTap"
+                  >
+                    <div class="letter-pool" id="letterPool">
+                      <div
+                        v-for="letter in poolLetters"
+                        :key="letter.id"
+                        class="letter"
+                        :class="[
+                          letter.v ? 'vowels' : 'consonants',
+                          { selected: state.selectedLetterId === letter.id },
+                        ]"
+                        :data-letter="letter.id"
+                        @dblclick="moveToNextSlot(letter.id)"
+                        @click.stop="handlePoolLetterClick(letter.id)"
+                      >
                         <div
-                          v-for="letter in poolLetters"
-                          :key="letter.id"
-                          class="letter"
-                          :class="[
-                            letter.v ? 'vowels' : 'consonants',
-                            { selected: state.selectedLetterId === letter.id },
-                          ]"
-                          :draggable="!isMobile"
-                          @dragstart="onDragStart($event, letter.id)"
-                          @dblclick="moveToNextSlot(letter.id)"
-                          @click.stop="handlePoolLetterClick(letter.id)"
+                          class="inner"
+                          :class="['disorder_' + letter.disorder, 'rotated_' + letter.rotation]"
                         >
-                          <div
-                            class="inner"
-                            :class="['disorder_' + letter.disorder, 'rotated_' + letter.rotation]"
-                          >
-                            {{ letter.char }}
-                          </div>
+                          {{ letter.char }}
                         </div>
-                      </div>
-                    </v-sheet>
-
-                    <div class="text-subtitle-1 font-weight-medium mb-2">Lege dein Wort</div>
-                    <v-sheet elevation="3" class="board-surface pa-3 rounded-xl" color="surface">
-                      <div class="slot-board">
-                        <div
-                          v-for="(letter, idx) in slotItems"
-                          :key="'slot-'+idx"
-                          class="slot-column"
-                        >
-                          <div
-                            class="slot"
-                            :class="{'highlight': state.dragOver === idx}"
-                            :data-drop-slot="idx"
-                            @dragover.prevent="state.dragOver = idx"
-                            @dragleave="state.dragOver = null"
-                            @drop.prevent="onSlotDrop($event, idx)"
-                            @click="handleSlotTap(idx)"
-                          >
-                            <template v-if="letter">
-                              <div
-                                class="letter"
-                                :class="[
-                                  letter.v ? 'vowels' : 'consonants',
-                                  { selected: state.selectedLetterId === letter.id },
-                                ]"
-                                :draggable="!isMobile"
-                                @dragstart="onDragStart($event, letter.id)"
-                                @dblclick="returnToPool(letter.id)"
-                                @click.stop="handleSlotLetterTap(letter.id, idx)"
-                              >
-                                <div
-                                  class="inner"
-                                  :class="['disorder_' + letter.disorder, 'rotated_' + letter.rotation]"
-                                >
-                                  {{ letter.char }}
-                                </div>
-                              </div>
-                            </template>
-                          </div>
-                          <v-btn
-                            v-if="letter"
-                            icon="mdi-sync"
-                            :aria-label="`Buchstabe ${letter.char} an Position ${idx + 1} drehen`"
-                            density="comfortable"
-                            variant="text"
-                            color="primary"
-                            @click="rotateLetter(letter.id)"
-                          />
-                        </div>
-                      </div>
-                    </v-sheet>
-
-                    <v-divider class="my-6"></v-divider>
-                    <div class="responsive-actions d-flex align-center justify-space-between flex-wrap ga-3">
-                      <div class="text-body-1 text-medium-emphasis">
-                        Fertig? Dann Antwort festhalten und warten bis alle fertig sind.
-                      </div>
-                      <div class="d-flex flex-wrap ga-2">
-                        <v-btn
-                          v-if="state.confirmReady"
-                          variant="text"
-                          color="secondary"
-                          prepend-icon="mdi-undo"
-                          @click="state.confirmReady = false"
-                        >
-                          Zurück
-                        </v-btn>
-                        <v-btn
-                          color="primary"
-                          prepend-icon="mdi-check-circle"
-                          :variant="state.confirmReady ? 'flat' : 'elevated'"
-                          @click="state.confirmReady ? finishRound() : state.confirmReady = true"
-                        >
-                          {{ state.confirmReady ? 'Antwort abgeben' : 'Fertig?' }}
-                        </v-btn>
                       </div>
                     </div>
-                  </template>
-                </template>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
+                  </v-sheet>
+                  <div class="board-label">Dein Wort</div>
+                  <v-sheet elevation="0" class="board-surface" color="surface">
+                    <div class="slot-board">
+                      <div
+                        v-for="(letter, idx) in slotItems"
+                        :key="'slot-'+idx"
+                        class="slot-column"
+                        :data-drop-slot="idx"
+                      >
+                        <div
+                          class="slot"
+                          :class="{'highlight': state.dragOver === idx}"
+                          @click="handleSlotTap(idx)"
+                        >
+                          <template v-if="letter">
+                            <div
+                              class="letter"
+                              :class="[
+                                letter.v ? 'vowels' : 'consonants',
+                                { selected: state.selectedLetterId === letter.id },
+                              ]"
+                              :data-letter="letter.id"
+                              @dblclick="returnToPool(letter.id)"
+                              @click.stop="handleSlotLetterTap(letter.id, idx)"
+                            >
+                              <div
+                                class="inner"
+                                :class="['disorder_' + letter.disorder, 'rotated_' + letter.rotation]"
+                              >
+                                {{ letter.char }}
+                              </div>
+                            </div>
+                          </template>
+                        </div>
+                        <v-btn
+                          v-if="letter"
+                          icon="mdi-sync"
+                          :aria-label="`Buchstabe ${letter.char} an Position ${idx + 1} drehen`"
+                          density="comfortable"
+                          variant="text"
+                          color="primary"
+                          @click="rotateLetter(letter.id)"
+                        />
+                      </div>
+                    </div>
+                  </v-sheet>
+                </div>
+                <Teleport to="body">
+                  <div v-if="drag?.active" class="letter drag-preview"
+                    :class="drag.letter.v ? 'vowels' : 'consonants'"
+                    :style="{ left: drag.x + 'px', top: drag.y + 'px' }" aria-hidden="true">
+                    <div class="inner" :class="'rotated_' + drag.letter.rotation">{{ drag.letter.char }}</div>
+                  </div>
+                </Teleport>
+                <div class="d-flex justify-center ga-2 game-actions">
+                  <v-btn
+                    v-if="state.confirmReady"
+                    variant="text"
+                    color="secondary"
+                    prepend-icon="mdi-undo"
+                    @click="state.confirmReady = false"
+                  >
+                    Zurück
+                  </v-btn>
+                  <v-btn
+                    color="primary"
+                    prepend-icon="mdi-check-circle"
+                    :variant="state.confirmReady ? 'flat' : 'elevated'"
+                    @click="state.confirmReady ? finishRound() : state.confirmReady = true"
+                  >
+                    {{ state.confirmReady ? 'Antwort abgeben' : 'Fertig?' }}
+                  </v-btn>
+                </div>
+              </template>
+            </template>
+          </v-card-text>
+        </v-card>
       </v-container>
     </v-main>
   </v-app>
@@ -217,16 +190,6 @@ const isMobile = computed(() => display.smAndDown.value);
 const poolLetters = computed(() => state.letters.filter((l) => l.location === "pool"));
 
 const slotItems = computed(() => state.slots.map((id) => state.letters.find((l) => l.id === id) || null));
-
-const selectedLetter = computed(
-  () => state.letters.find((letter) => letter.id === state.selectedLetterId) || null
-);
-
-const interactionHint = computed(() =>
-  isMobile.value
-    ? "Auf dem Handy Buchstaben antippen, dann Ziel-Slot antippen und bei Bedarf drehen."
-    : "Ziehe die Buchstaben in die Slots und drehe sie bei Bedarf."
-);
 
 const readLocalStorage = () => {
   const raw = localStorage.getItem("krazy");
@@ -333,22 +296,60 @@ const rotateLetter = (letterId) => {
   submitAnswer();
 };
 
-const onDragStart = (event, letterId) => {
-  event.dataTransfer?.setData("text/plain", letterId);
-  event.dataTransfer?.setDragImage(event.target, 20, 20);
-};
+const drag = ref(null);
+let suppressClick = false;
 
-const onSlotDrop = (event, index) => {
-  const id = event.dataTransfer?.getData("text/plain");
-  state.dragOver = null;
-  if (id) moveLetterToSlot(id, index);
-};
+function startDrag(event) {
+  if (!event.isPrimary || event.button !== 0 || drag.value) return;
+  suppressClick = false;
+  const tile = event.target.closest("[data-letter]");
+  if (!tile) return;
+  const letter = state.letters.find(item => item.id === tile.dataset.letter);
+  tile.setPointerCapture(event.pointerId);
+  drag.value = { letter, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
+}
 
-const onPoolDrop = (event) => {
-  const id = event.dataTransfer?.getData("text/plain");
+function dropTarget(event) {
+  const target = document.elementFromPoint(event.clientX, event.clientY);
+  if (!target || !event.currentTarget.contains(target)) return null;
+  if (target.closest("[data-drop-pool]")) return "pool";
+  const slot = target.closest("[data-drop-slot]");
+  return slot ? Number(slot.dataset.dropSlot) : null;
+}
+
+function moveDrag(event) {
+  const current = drag.value;
+  if (current?.pointer !== event.pointerId) return;
+  if (!current.active && Math.hypot(event.clientX - current.x, event.clientY - current.y) < 6) return;
+  current.active = true;
+  current.x = event.clientX;
+  current.y = event.clientY;
+  state.selectedLetterId = current.letter.id;
+  state.dragOver = dropTarget(event);
+}
+
+function cancelDrag(event) {
+  if (drag.value?.pointer !== event.pointerId) return;
+  if (drag.value.active) state.selectedLetterId = null;
   state.dragOver = null;
-  if (id) returnToPool(id);
-};
+  drag.value = null;
+}
+
+function endDrag(event) {
+  const current = drag.value;
+  if (current?.pointer !== event.pointerId) return;
+  cancelDrag(event);
+  if (!current.active) return;
+  suppressClick = true;
+  const target = dropTarget(event);
+  if (target === "pool") returnToPool(current.letter.id);
+  else if (target !== null) moveLetterToSlot(current.letter.id, target);
+}
+
+function guardClick(event) {
+  if (suppressClick && event.detail) event.stopPropagation();
+  suppressClick = false;
+}
 
 const toggleLetterSelection = (letterId) => {
   state.selectedLetterId = state.selectedLetterId === letterId ? null : letterId;
@@ -472,3 +473,50 @@ onMounted(() => {
   hydrateFromLocation();
 });
 </script>
+
+<style scoped>
+.game-container { padding: clamp(8px, 2vmin, 20px); }
+.game-content { padding: clamp(10px, 2vmin, 24px) !important; }
+.task { text-align: center; padding: 8px; background: #edf2ff; border-radius: 14px; margin-bottom: 10px; }
+.task span { color: #3554aa; font-weight: 700; }
+.task h1 { font-size: clamp(17px, 3vmin, 24px); line-height: 1.2; overflow-wrap: anywhere; }
+.board-label { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin: 8px 0 4px; }
+.board-label small { font-weight: 400; color: #55637c; }
+.board-surface { padding: 8px; border-radius: 14px; container-type: inline-size; }
+.letter-pool, .slot-board {
+  --tile: min(56px, calc((100cqw - 60px) / 11));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 6px;
+}
+.letter-pool { min-height: var(--tile); align-content: center; }
+.slot-column { display: flex; flex-direction: column; align-items: center; min-height: calc(var(--tile) + 36px); }
+.slot-column .v-btn { width: min(36px, var(--tile)); height: 36px; }
+.play-area .letter { margin: 0; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.play-area .letter .inner, .play-area .slot { width: var(--tile); height: var(--tile); font-weight: 700; }
+.play-area .inner { pointer-events: none; }
+.drag-preview { position: fixed; z-index: 3000; pointer-events: none; transform: translate(-50%, -125%); margin: 0; }
+.drag-preview .inner { font-weight: bold; box-shadow: 0 5px 16px #16357a55; }
+.game-actions { margin-top: 14px; }
+@container (width < 490px) {
+  .letter-pool, .slot-board { --tile: min(54px, calc((100cqw - 26px) / 6)); gap: 5px; justify-content: center; }
+  .letter-pool { min-height: calc(2 * var(--tile) + 5px); padding-inline: calc((100% - 5 * var(--tile) - 21px) / 2); }
+  .slot-board { padding-inline: calc((100% - 6 * var(--tile) - 26px) / 2); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-container { padding: 4px; }
+  .game-content { padding: 6px 12px !important; }
+  .task { padding: 4px; margin: 0; }
+  .task span, .board-label small { display: none; }
+  .board-label { margin: 2px 0; }
+  .board-surface { padding: 4px; }
+  .letter-pool, .slot-board { --tile: min(13dvh, calc((100cqw - 60px) / 11)); padding: 0; }
+  .letter-pool { min-height: var(--tile); }
+  .game-actions { margin-top: 4px; }
+}
+@media (max-width: 370px) {
+  .board-label small { display: none; }
+  .game-actions .v-btn { padding-inline: 8px; font-size: 12px; }
+}
+</style>

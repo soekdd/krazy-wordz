@@ -50,30 +50,6 @@ h2 {
   border: 1px solid rgba(14, 26, 44, 0.08);
 }
 
-.letter-pool {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: flex-start;
-  min-height: 56px;
-}
-
-.slot-board {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
-  gap: 8px 6px;
-  align-items: flex-start;
-}
-
-.slot-column {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
 .answer-preview {
   display: flex;
   flex-wrap: wrap;
@@ -110,7 +86,6 @@ h2 {
   align-items: center;
 }
 
-#letterPool,
 #questions {
   display: flex;
   flex-wrap: wrap;
@@ -316,19 +291,6 @@ h2 {
 
   .share-actions .v-btn {
     width: 100%;
-  }
-
-  .slot-board {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    margin: 0 -4px;
-    padding-inline: 4px;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .letter-pool {
-    gap: 8px;
   }
 
   .letter .inner,
